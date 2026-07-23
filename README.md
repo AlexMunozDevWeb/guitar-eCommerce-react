@@ -1,141 +1,197 @@
-# eCommerce guitar react
+<div align="center">
 
-https://react-guitar.netlify.app/
+# GuitarLA
 
-## Comandos
+### E-Commerce de Guitarras — Aplicación Web Full-Stack (Frontend)
 
-- npm run dev
+[![React](https://img.shields.io/badge/React-18.2-61DAFB?style=flat-square&logo=react&logoColor=white)](https://reactjs.org/)
+[![Vite](https://img.shields.io/badge/Vite-5.2-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.2-7952B3?style=flat-square&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Formas de escribir CSS en REACT
+**[Demo en Vivo](https://react-guitar.netlify.app/)**
 
-Utilizar una forma de incluir el CSS por proyecto, es mas facil de sostener.  
-No hay mejores o peores.
+<br>
 
-- CSS Plano
-- SASS
-- Módulos de CSS
-- LIbrerias basadas en componentes
-- Framework CSS (Boostrap, Tailwind...)
-- Styled components
+Tienda en línea de guitarras con carrito de compras interactivo, notificaciones toast y persistencia de datos en localStorage.
 
-## Componentes en REACT
+</div>
 
-- Básicamente es añadir HTML y JS en un mismo archivo.
-- React utiliza componentes para la creación de aplicaciones y sitios web.
-- Un componente puede tener la extensión .jsx o .txs, también es posible que reconozca .js pero lo recomendable es utilizar .jsx para JavaScript y .txs para TypeScript.
-- Propósito de un componente:
-  - Ser reutilizable.
-  - Separar funcionaliadad.
+---
 
-## ¿Qué es JSX? - JavaScript Syntax Extension
+## Tabla de Contenidos
 
-- Desarrollada por Meta
-- Los componentes son funciones y muestran HTML
-- Lenguaje de template o vistas
-- Una vez que se compila son archivos JS con funciones y objetos
-- Un elemento en HTML tiene una etiqueta de apertura y cierra.
-- Uso de fragments. <> HTML </>
+- [Características](#-características)
+- [Tecnologías](#-tecnologías)
+- [Arquitectura](#-arquitectura)
+- [Estructura del Proyecto](#-estructura-del-proyecto)
+- [Instalación y Uso](#-instalación-y-uso)
+- [API del Custom Hook](#-api-del-custom-hook)
+- [Documentación](#-documentación)
+- [Licencia](#-licencia)
 
-## REACT Hooks
+---
 
-- Los hooks te permiten utilizar las diferentes funciones de React en tus componentes.
-- React tiene una serie de Hooks pero también se pueden crear personalizados.
-- Los Hooks están disponibles desde la versión 16.8, previo a ello se tenían que crear Clases para crear y modificar el State, con los hooks no es necesario.
+## Características
 
-Tipos de hooks:
+- **Catalogo de Productos** — 12 guitarras en cuadricula responsive (1-3 columnas segun breakpoint).
+- **Carrito de Compras** — Operaciones CRUD completas: agregar, incrementar, decrementar, eliminar y vaciar.
+- **Límites de Cantidad** — Control de stock por ítem (mín. 1, máx. 5 unidades).
+- **Notificaciones Toast** — Feedback visual contextual para cada acción del carrito (éxito, advertencia, error).
+- **Persistencia de Datos** — Estado del carrito sincronizado con `localStorage` automáticamente.
+- **Diseño Responsive** — Layout adaptable desde mobile hasta desktop (mobile-first).
+- **Animaciones CSS** — Header con efecto parallax y guitarra decorativa animada.
 
-- useState
-- useEffect
-- useContext
-- useReducer
-- useCallback
-- useMemo
-- useRef
-- useImperativeHandle
-- useLayoutEffect
-- useInsertionEffect
-- useTransition
-- useDeferredValue
-- useId
-- useSyncExternalStore
+---
 
-## ¿Qué es el useState o el estado en React?
+## Tecnologías
 
-El Estado es una variable con información relevante en nuestra aplicación React, algunas veces el state pertenece a un componente en específico o algunas veces deseas compartirlo a lo largo de diferentes componentes.  
-Piensa en el state como el resultado de alguna interacción en el sitio o aplicación web: el listado de clientes, la imagen a mostrar en una galería, si un usuario esta autenticado o no.
+| Capa | Tecnología | Versión |
+|------|-----------|---------|
+| **UI Library** | React | 18.2.0 |
+| **Build Tool** | Vite | 5.2.0 |
+| **Compiler** | SWC (via @vitejs/plugin-react-swc) | 3.5.0 |
+| **Estilos** | Bootstrap + CSS Custom | 5.2.3 |
+| **Notificaciones** | react-toastify | 10.0.5 |
+| **Linting** | ESLint | 8.57.0 |
 
-- Creado con el hook useState()
+---
 
-Cada vez que el state cambia, la aplicación de React va a renderizar y actualizarse con esos cambios, no es necesario hacer nada más y tu Interfaz siempre estará sincronizada con el state.
+## Arquitectura
 
-### Reglas de los Hooks
+La aplicación sigue un patrón de **Custom Hook** para la gestión de estado, eliminando la necesidad de Redux o Context API.
 
-- Los Hooks se colocan en la parte superior de las componentes.
-- No se deben de colocar dentro de condicionales o dentro de un return.
+```
+┌─────────────────────────────────────────┐
+│              main.jsx                   │
+│   ReactDOM.createRoot() + StrictMode    │
+└──────────────────┬──────────────────────┘
+                   │
+┌──────────────────▼──────────────────────┐
+│             App.jsx                     │
+│  useCart() → { cart, handlers, utils }  │
+└──────┬─────────────────────┬────────────┘
+       │                     │
+┌──────▼──────┐     ┌───────▼────────────┐
+│ Header.jsx  │     │   Guitar.jsx       │
+│ Carrito +   │     │   Tarjeta de       │
+│ Navegación  │     │   Producto         │
+└─────────────┘     └────────────────────┘
 
-## useEffect
+┌─────────────────────────────────────────┐
+│         hooks/useCart.js                │
+│  Estado: cart (useState)                │
+│  Derivados: isEmpty, cartTotal (useMemo)│
+│  Side Effects: localStorage (useEffect) │
+│  Acciones: add, remove, increase,       │
+│            decrease, empty              │
+└──────────────────┬──────────────────────┘
+                   │
+┌──────────────────▼──────────────────────┐
+│           data/db.js                    │
+│  Array de 12 objetos guitarra           │
+│  { id, name, image, description, price }│
+└─────────────────────────────────────────┘
+```
 
-Después de useState es el mas utilizado.
+---
 
-- useEffect siempre es un callback, que dependiendo de como lo declares va a realizar diferentes acciones.
+## Estructura del Proyecto
 
-Usos
+```
+guitar-eCommerce-react/
+├── public/
+│   └── img/                  # Imágenes estáticas (productos, logos, backgrounds)
+├── src/
+│   ├── components/
+│   │   ├── Guitar.jsx        # Tarjeta de producto individual
+│   │   └── Header.jsx        # Header con carrito dropdown (hover)
+│   ├── data/
+│   │   └── db.js             # Base de datos estática de productos
+│   ├── hooks/
+│   │   └── useCart.js         # Custom hook: estado + lógica del carrito
+│   ├── App.jsx                # Componente raíz
+│   ├── main.jsx               # Entry point de React
+│   └── index.css              # Estilos globales + Bootstrap
+├── index.html
+├── package.json
+├── vite.config.js
+└── .eslintrc.cjs
+```
 
-- Se ejecuta automáticamente cuando el componente este listo.
-- Debido a que le podemos pasar una dependencia y estar escuchando por los cambios que suceden en una variable, puede actualizar el componente cuando ese cambio suceda.
-- Dependiendo del valor que pasemos en el array de dependencias o no pasemos nada, el hook del useEffect hará algo diferente.
+---
 
-## Statements y Expressión
+## Instalación y Uso
 
-### Statements
+### Prerrequisitos
 
-Una app de JS es una serie de statements, cada statement es una instrucción para hacer algo.
+- [Node.js](https://nodejs.org/) v18.0 o superior
+- npm v9+ o yarn
 
-Algunos Statements son:
+### Pasos
 
-- Creación de variables
-- Código condicionales con if
-- Lanzar errores con throw new Error()
-- Iterar con While o For
+```bash
+# Clonar el repositorio
+git clone https://github.com/ALEMU12-gif/guitar-eCommerce-react.git
 
-### Expressions
+# Navegar al directorio
+cd guitar-eCommerce-react
 
-Una expresión es algo que produce un valor.
+# Instalar dependencias
+npm install
 
-- Ternarios
-- Utilizar un Array Method que genere un nuevo array
-- .map que genera un nuevo array a diferencia de forEach
+# Iniciar servidor de desarrollo
+npm run dev
+```
 
-## Props en React
+### Comandos Disponibles
 
-- Se utilizan para comunicarse entre componentes.
-- Puede pasar informción de un componente padre al hijo pero no se puede pasar del hijo al padre.
-- Los props se parecen a los atributos en HTML.
-- Puede pasarle array, objetos o funciones.
+| Comando | Descripción |
+|---------|------------|
+| `npm run dev` | Inicia el servidor de desarrollo en `localhost:5173` |
+| `npm run build` | Genera el build de producción en `dist/` |
+| `npm run preview` | Vista previa del build de producción |
+| `npm run lint` | Ejecuta ESLint sobre archivos `.js` y `.jsx` |
 
-## Evento en REACT
+---
 
-- Es muy similar a como lo hace JavaScript de forma nativa con algunos cambios
-- Los eventos son camelCase, es decir en lugar de onclick se utiliza onClick
-- También a diferencia de JS y HTML, donde se coloca el nombre de la función en un string en React (JSX) se utiliza la función entre llaves {}
+## API del Custom Hook
 
-## Inmutabilidad en REACT
+### `useCart()`
 
-- Un ejemplo sencillo de cuando se muta un elemento es array.push(), en este caso se esta mutanto y modifica el array original.
+Hook personalizado que encapsula toda la lógica del carrito de compras.
 
-- Sin embargo, cuando se utiliza el spread operator, no modifica el state el original y no muta.
+**Retorna:**
 
-- Documentación de mutaciones: https://doesitmutate.xyz/
+| Propiedad | Tipo | Descripción |
+|-----------|------|-------------|
+| `cart` | `Array` | Array de ítems en el carrito `{ id, image, name, price, quantity }` |
+| `isEmpty` | `Boolean` | `true` si el carrito está vacío (derivado via `useMemo`) |
+| `cartTotal` | `Number` | Precio total del carrito (derivado via `useMemo`) |
+| `addToCart` | `Function` | Agrega un producto o incrementa su cantidad |
+| `removeFromCart` | `Function` | Elimina un producto del carrito |
+| `increaseQuantity` | `Function` | Incrementa la cantidad de un ítem (máx. 5) |
+| `decreaseQuantity` | `Function` | Decrementa la cantidad de un ítem (mín. 1) |
+| `emptyCart` | `Function` | Vacía completamente el carrito |
 
-## El Hook useMemo
+---
 
-- Este hook sirve para mejorar el performance de nuestra aplicacion.
-  Ej. const isEmpty = useMemo( () => cart.length === 0, [cart] );
-  En este caso solo se ejecuta la funcionalidad cuando la dependencia "[cart]" ha sufrido un cambio.
-- Es aconsejable revisar su funcionalidad porque en algunos casos puede ser contraproducente porque nuestra app deja de ser dinámicay la hace mas estática.
+## Documentación
 
-## Hooks personalizados
+Documentación técnica detallada disponible en [`/docs`](./docs/):
 
-- Es una gran ventaja crear Hooks personalizados y es la de incorporar State y otros Hooks de REACT al propio codigo para poder reutilizarlo en otros proyectos.
-- Organiza el codigo
-- son funciones de JS
+- [Documentación Técnica](./docs/DOCUMENTACION_TECNICA.md) — Arquitectura, diseño, decisiones técnicas y guía de mantenimiento.
+
+---
+
+## Licencia
+
+Este proyecto está bajo la Licencia MIT. Ver el archivo [LICENSE](LICENSE) para más detalles.
+
+---
+
+<div align="center">
+
+**GuitarLA** — Desarrollado con React + Vite
+
+</div>
