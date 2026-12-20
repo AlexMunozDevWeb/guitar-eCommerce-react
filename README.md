@@ -4,9 +4,9 @@
 
 ### E-Commerce de Guitarras — Aplicación Web Full-Stack (Frontend)
 
-[![React](https://img.shields.io/badge/React-18.2-61DAFB?style=flat-square&logo=react&logoColor=white)](https://reactjs.org/)
-[![Vite](https://img.shields.io/badge/Vite-5.2-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.2-7952B3?style=flat-square&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
+[![React](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react&logoColor=white)](https://reactjs.org/)
+[![Vite](https://img.shields.io/badge/Vite-8.4-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?style=flat-square&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 **[Demo en Vivo](https://react-guitar.netlify.app/)**
@@ -48,12 +48,13 @@ Tienda en línea de guitarras con carrito de compras interactivo, notificaciones
 
 | Capa | Tecnología | Versión |
 |------|-----------|---------|
-| **UI Library** | React | 18.2.0 |
-| **Build Tool** | Vite | 5.2.0 |
-| **Compiler** | SWC (via @vitejs/plugin-react-swc) | 3.5.0 |
-| **Estilos** | Bootstrap + CSS Custom | 5.2.3 |
-| **Notificaciones** | react-toastify | 10.0.5 |
-| **Linting** | ESLint | 8.57.0 |
+| **UI Library** | React | 19.3 |
+| **Build Tool** | Vite (+ @vitejs/plugin-react) | 8.4 |
+| **Estilos** | Bootstrap + CSS Custom | 5.3 |
+| **Notificaciones** | react-toastify | 11.2 |
+| **Linting** | ESLint (flat config) | 9.39 |
+| **Testing** | Vitest + React Testing Library | 5.1 / 16.3 |
+| **CI** | GitHub Actions (lint, tests, build) | — |
 
 ---
 
@@ -120,13 +121,16 @@ guitar-eCommerce-react/
 │   │   └── formatCurrency.js # Formato de precios en euros
 │   ├── hooks/
 │   │   └── useCart.js        # Acceso al contexto del carrito
+│   ├── test/
+│   │   └── setup.js          # Configuración común de los tests (*.test.js[x] junto a cada archivo)
 │   ├── App.jsx                # Componente raíz
 │   ├── main.jsx               # Entry point de React
 │   └── index.css              # Estilos globales + Bootstrap
 ├── index.html
 ├── package.json
-├── vite.config.js
-└── .eslintrc.cjs
+├── vite.config.js            # Vite + configuración de Vitest
+├── eslint.config.js          # ESLint 9 (flat config)
+└── .github/workflows/ci.yml  # CI: lint, tests y build en cada push y PR
 ```
 
 ---
@@ -135,8 +139,8 @@ guitar-eCommerce-react/
 
 ### Prerrequisitos
 
-- [Node.js](https://nodejs.org/) v18.0 o superior
-- npm v9+ o yarn
+- [Node.js](https://nodejs.org/) v20.19 o superior (recomendado v24 LTS)
+- npm v10+
 
 ### Pasos
 
@@ -162,6 +166,8 @@ npm run dev
 | `npm run build` | Genera el build de producción en `dist/` |
 | `npm run preview` | Vista previa del build de producción |
 | `npm run lint` | Ejecuta ESLint sobre archivos `.js` y `.jsx` |
+| `npm test` | Ejecuta los tests una vez (Vitest) |
+| `npm run test:watch` | Ejecuta los tests en modo watch |
 
 ---
 

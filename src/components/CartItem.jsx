@@ -9,7 +9,7 @@ export default function CartItem({ item }) {
   return (
     <tr>
       <td>
-        <img className="img-fluid" src={`/img/${image}.jpg`} alt={`Guitarra ${name}`} />
+        <img className="img-fluid" src={`/img/${image}.webp`} alt={`Guitarra ${name}`} />
       </td>
       <td>{name}</td>
       <td className="fw-bold">{formatCurrency(price)}</td>

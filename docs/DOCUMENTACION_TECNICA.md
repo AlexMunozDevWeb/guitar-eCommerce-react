@@ -45,27 +45,36 @@ GuitarLA es una aplicación web de comercio electrónico frontend que permite a 
 
 | Paquete | Version | Proposito |
 |---------|---------|-----------|
-| `react` | ^18.2.0 | Libreria de UI declarativa |
-| `react-dom` | ^18.2.0 | Renderizado en DOM del navegador |
-| `bootstrap` | ^5.2.3 | Framework CSS (grid, utilidades, componentes) |
-| `react-toastify` | ^10.0.5 | Sistema de notificaciones toast |
+| `react` | ^19.3.1 | Libreria de UI declarativa |
+| `react-dom` | ^19.3.1 | Renderizado en DOM del navegador |
+| `bootstrap` | ^5.3.9 | Framework CSS (grid, utilidades, componentes) |
+| `react-toastify` | ^11.2.0 | Sistema de notificaciones toast (inyecta su propio CSS) |
 
 ### Dependencias de Desarrollo
 
 | Paquete | Versión | Propósito |
 |---------|---------|-----------|
-| `vite` | ^5.2.0 | Build tool y dev server |
-| `@vitejs/plugin-react-swc` | ^3.5.0 | Plugin React con compilador SWC |
-| `eslint` | ^8.57.0 | Linting estático |
-| `eslint-plugin-react` | ^7.34.1 | Reglas específicas de React |
-| `eslint-plugin-react-hooks` | ^4.6.0 | Validación de reglas de Hooks |
-| `eslint-plugin-react-refresh` | ^0.4.6 | Soporte para Fast Refresh |
+| `vite` | ^8.4.4 | Build tool y dev server (Rolldown) |
+| `@vitejs/plugin-react` | ^6.3.1 | Plugin React para Vite (JSX + Fast Refresh) |
+| `eslint` / `@eslint/js` | ^9.39.5 | Linting estático (flat config) |
+| `globals` | ^17.15.0 | Variables globales por entorno para ESLint |
+| `eslint-plugin-react` | ^7.37.5 | Reglas específicas de React |
+| `eslint-plugin-react-hooks` | ^7.1.1 | Reglas de Hooks y del React Compiler |
+| `eslint-plugin-react-refresh` | ^0.5.8 | Soporte para Fast Refresh |
+| `vitest` | ^5.1.2 | Runner de tests integrado con Vite |
+| `jsdom` | ^31.3.0 | DOM simulado para los tests |
+| `@testing-library/react` | ^16.3.3 | Render y consultas de componentes en tests |
+| `@testing-library/user-event` | ^14.6.15 | Simulación de clics y teclado en tests |
+| `@testing-library/jest-dom` | ^8.0.0 | Matchers de DOM (`toBeDisabled`, `toHaveClass`…) |
 
 ### Herramientas del Ecosistema
 
 - **Vite:** Dev server con HMR (Hot Module Replacement) instantáneo
-- **SWC:** Compilador de JavaScript/TypeScript escrito en Rust, significativamente más rápido que Babel
 - **ESLint:** Detección estática de errores y aplicación de consistencia en el código
+- **Vitest:** Tests del carrito (`CartProvider`), del `Header` y de `formatCurrency` (`npm test`)
+- **GitHub Actions:** `.github/workflows/ci.yml` ejecuta lint, tests y build en cada push a `main` y en cada pull request
+
+Requiere **Node.js 20.19 o superior** (Vite 8).
 
 ---
 
@@ -122,9 +131,9 @@ guitar-eCommerce-react/
 ├── public/                          # Archivos estáticos servidos directamente
 │   ├── favicon.svg                  # Icono de la pestaña
 │   └── img/                         # Assets de imágenes
-│       ├── guitarra_01.jpg ~ 12.jpg # Fotos de productos (12 guitarras)
+│       ├── guitarra_01.webp ~ 12    # Fotos de productos (12 guitarras, WebP)
 │       ├── carrito.png              # Icono del carrito de compras
-│       ├── header.jpg               # Imagen de fondo del header
+│       ├── header.webp              # Imagen de fondo del header
 │       └── logo.svg                 # Logo de la marca GuitarLA
 │
 ├── src/                             # Código fuente de la aplicación
@@ -132,20 +141,26 @@ guitar-eCommerce-react/
 │   │   ├── Cart.jsx                # Contenido del carrito desplegable
 │   │   ├── CartItem.jsx            # Fila de un producto en el carrito
 │   │   ├── Guitar.jsx              # Tarjeta de producto individual
-│   │   └── Header.jsx              # Header + botón que abre el carrito
+│   │   ├── Header.jsx              # Header + botón que abre el carrito
+│   │   └── Header.test.jsx         # Tests del desplegable y accesibilidad
 │   │
 │   ├── constants/
 │   │   └── cart.js                 # MAX/MIN_ITEMS_CART y clave de localStorage
 │   │
 │   ├── context/
 │   │   ├── CartContext.js          # createContext() del carrito
-│   │   └── CartProvider.jsx        # Estado y lógica del carrito
+│   │   ├── CartProvider.jsx        # Estado y lógica del carrito
+│   │   └── CartProvider.test.jsx   # Tests de acciones, límites y localStorage
 │   │
 │   ├── data/                        # Capa de datos
 │   │   └── db.js                   # Catálogo estático de productos
 │   │
 │   ├── helpers/
-│   │   └── formatCurrency.js       # Formato de precios en euros (es-ES)
+│   │   ├── formatCurrency.js       # Formato de precios en euros (es-ES)
+│   │   └── formatCurrency.test.js  # Tests del formato de moneda
+│   │
+│   ├── test/
+│   │   └── setup.js                # Configuración común de los tests
 │   │
 │   ├── hooks/
 │   │   └── useCart.js              # Acceso al contexto del carrito
@@ -156,8 +171,9 @@ guitar-eCommerce-react/
 │
 ├── index.html                       # HTML de entrada (Vite)
 ├── package.json                     # Dependencias y scripts npm
-├── vite.config.js                   # Configuración de Vite
-├── .eslintrc.cjs                    # Configuración de ESLint
+├── vite.config.js                   # Configuración de Vite y Vitest
+├── eslint.config.js                 # Configuración de ESLint 9 (flat config)
+├── .github/workflows/ci.yml         # CI: lint, tests y build
 ├── .gitignore                       # Archivos ignorados por Git
 └── README.md                        # Documentación del proyecto
 ```
@@ -416,7 +432,7 @@ Los precios se muestran con `formatCurrency()` (`src/helpers/formatCurrency.js`)
 
 ### Enfoque de Estilos
 
-La aplicación utiliza **Bootstrap 5.2.3** instalado via npm, importado con `@import` en `index.css`, complementado con estilos personalizados.
+La aplicación utiliza **Bootstrap 5.3** instalado via npm, importado con `@import` en `index.css`, complementado con estilos personalizados.
 
 ### Estructura de `index.css`
 
@@ -566,13 +582,13 @@ La aplicación sigue un enfoque **mobile-first** con breakpoints de Bootstrap:
 
 ### Agregar un Nuevo Producto
 
-1. Agregar imagen en `public/img/` con nombre descriptivo
+1. Agregar la imagen en formato WebP en `public/img/` (ej: `guitarra_13.webp`)
 2. Agregar objeto al array en `src/data/db.js`:
 ```javascript
 {
     id: 13,                          // Siguiente ID disponible
     name: "Nueva Guitarra",
-    image: "guitarra_13",            // Archivo public/img/guitarra_13.jpg
+    image: "guitarra_13",            // Archivo public/img/guitarra_13.webp
     description: "Descripción del producto",
     price: 399
 }
@@ -624,7 +640,7 @@ El carrito toma los datos del catálogo, así que no hace falta tocar `CartProvi
 
 ### Por que Bootstrap via npm en lugar de CSS embebido?
 
-Bootstrap esta instalado como dependencia de produccion via npm (`bootstrap@^5.2.3`) e importado via `@import` en `index.css`. Esto permite:
+Bootstrap esta instalado como dependencia de produccion via npm (`bootstrap@^5.3.9`) e importado via `@import` en `index.css`. Esto permite:
 
 - **Actualizaciones seguras:** `npm update bootstrap` actualiza a ultimas versiones
 - **Integracion con build tools:** Vite procesa y optimiza el CSS automaticamente
@@ -656,7 +672,6 @@ Bootstrap esta instalado como dependencia de produccion via npm (`bootstrap@^5.2
 | Sin backend | No hay persistencia en servidor, usuarios no compartidos | Integrar API REST o GraphQL |
 | Sin autenticacion | No hay login ni usuarios | Implementar Auth0, Firebase Auth o JWT |
 | Sin pasarela de pago | No hay checkout real | Integrar Stripe, PayPal o MercadoPago |
-| Sin tests | No hay cobertura de pruebas | Agregar Jest + React Testing Library |
 | Sin TypeScript | Sin tipos estaticos | Migrar archivos .jsx a .tsx |
 | Sin routing | Solo una vista | Agregar react-router-dom para navegacion |
 | Sin SEO | SPA sin prerenderizado | Implementar SSR con Next.js o prerender |
@@ -666,7 +681,7 @@ Bootstrap esta instalado como dependencia de produccion via npm (`bootstrap@^5.2
 
 **Alta:**
 1. Migrar a TypeScript para tipado estatico
-2. Agregar testing (unit + integration)
+2. Ampliar los tests (tests end-to-end con Playwright)
 3. Conectar a API backend real
 
 **Media:**

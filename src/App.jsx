@@ -1,5 +1,4 @@
 import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
 import { useCart } from "./hooks/useCart";
 import Guitar from "./components/Guitar";
 import Header from "./components/Header";
