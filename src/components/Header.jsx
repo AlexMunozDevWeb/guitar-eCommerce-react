@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { MAX_ITEMS_CART, MIN_ITEMS_CART } from "../hooks/useCart";
-import { formatCurrency } from "../helpers/formatCurrency";
+import { useCart } from "../hooks/useCart";
+import Cart from "./Cart";
 
-export default function Header({
-  cart,
-  emptyCart,
-  removeFromCart,
-  increaseQuantity,
-  decreaseQuantity,
-  isEmpty,
-  cartTotal,
-}) {
+const CART_ID = "carrito";
+
+export default function Header() {
+  const { totalItems } = useCart();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const cartRef = useRef(null);
   const toggleRef = useRef(null);
-
-  const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
 
   // Cierra el carrito al pulsar Escape o al hacer clic fuera de él.
   useEffect(() => {
@@ -42,6 +35,8 @@ export default function Header({
     };
   }, [isCartOpen]);
 
+  const itemsLabel = `${totalItems} ${totalItems === 1 ? "producto" : "productos"}`;
+
   return (
     <header className="py-5 header">
       <div className="container-xl">
@@ -56,7 +51,7 @@ export default function Header({
             </a>
           </div>
           <nav
-            className="col-md-6 a mt-5 d-flex align-items-start justify-content-end"
+            className="col-md-6 mt-5 d-flex align-items-start justify-content-end"
             aria-label="Carrito de compras"
           >
             <div className="carrito" ref={cartRef}>
@@ -66,8 +61,8 @@ export default function Header({
                 className="carrito-toggle"
                 onClick={() => setIsCartOpen((open) => !open)}
                 aria-expanded={isCartOpen}
-                aria-controls="carrito"
-                aria-label={`${isCartOpen ? "Cerrar" : "Abrir"} carrito, ${totalItems} ${totalItems === 1 ? "producto" : "productos"}`}
+                aria-controls={CART_ID}
+                aria-label={`${isCartOpen ? "Cerrar" : "Abrir"} carrito, ${itemsLabel}`}
               >
                 <img className="img-fluid" src="/img/carrito.png" alt="" />
                 {totalItems > 0 && (
@@ -77,93 +72,7 @@ export default function Header({
                 )}
               </button>
 
-              <div
-                id="carrito"
-                className={`bg-white p-3 ${isCartOpen ? "is-open" : ""}`}
-              >
-                {isEmpty ? (
-                  <p className="text-center">El carrito está vacío</p>
-                ) : (
-                  <>
-                    <table className="w-100 table align-middle">
-                      <thead>
-                        <tr>
-                          <th scope="col">Imagen</th>
-                          <th scope="col">Nombre</th>
-                          <th scope="col">Precio</th>
-                          <th scope="col">Cantidad</th>
-                          <th scope="col">
-                            <span className="visually-hidden">Acciones</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cart.map((guitar) => (
-                          <tr key={guitar.id}>
-                            <td>
-                              <img
-                                className="img-fluid"
-                                src={`/img/${guitar.image}.jpg`}
-                                alt={`Guitarra ${guitar.name}`}
-                              />
-                            </td>
-                            <td>{guitar.name}</td>
-                            <td className="fw-bold">
-                              {formatCurrency(guitar.price)}
-                            </td>
-                            <td>
-                              <div className="d-flex align-items-center gap-2">
-                                <button
-                                  type="button"
-                                  className="btn btn-dark"
-                                  onClick={() => decreaseQuantity(guitar.id)}
-                                  disabled={guitar.quantity <= MIN_ITEMS_CART}
-                                  aria-label={`Disminuir cantidad de ${guitar.name}`}
-                                >
-                                  -
-                                </button>
-                                <span aria-live="polite">{guitar.quantity}</span>
-                                <button
-                                  type="button"
-                                  className="btn btn-dark"
-                                  onClick={() => increaseQuantity(guitar.id)}
-                                  disabled={guitar.quantity >= MAX_ITEMS_CART}
-                                  aria-label={`Aumentar cantidad de ${guitar.name}`}
-                                >
-                                  +
-                                </button>
-                              </div>
-                            </td>
-                            <td>
-                              <button
-                                className="btn btn-danger"
-                                type="button"
-                                onClick={() => removeFromCart(guitar.id)}
-                                aria-label={`Eliminar ${guitar.name} del carrito`}
-                              >
-                                X
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <p className="text-end">
-                      Total a pagar:{" "}
-                      <span className="fw-bold">
-                        {formatCurrency(cartTotal)}
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-dark w-100 mt-3 p-2"
-                      onClick={emptyCart}
-                    >
-                      Vaciar carrito
-                    </button>
-                  </>
-                )}
-              </div>
+              <Cart id={CART_ID} isOpen={isCartOpen} />
             </div>
           </nav>
         </div>

@@ -73,56 +73,44 @@ GuitarLA es una aplicación web de comercio electrónico frontend que permite a 
 
 ### Patrón Arquitectónico
 
-La aplicación utiliza un patrón de **Custom Hook como capa de servicio**, donde toda la lógica de negocio y gestión de estado se encapsula en un solo hook (`useCart`). Esto elimina la necesidad de librerías externas como Redux o Context API.
+El estado del carrito vive en un **Context de React** (`CartProvider`). Los componentes que lo necesitan lo leen con el hook `useCart()`, en lugar de recibirlo por props desde `App`. No se usa ninguna librería externa de estado (Redux, Zustand…).
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                      CAPA DE PRESENTACIÓN                   │
 │                                                             │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐ │
-│  │  App.jsx    │  │ Header.jsx  │  │    Guitar.jsx       │ │
-│  │  (Root)     │──│  (Layout)   │  │  (Presentational)   │ │
-│  └──────┬──────┘  └─────────────┘  └─────────────────────┘ │
-│         │                                                   │
-├─────────┼───────────────────────────────────────────────────┤
-│         │         CAPA DE LÓGICA DE NEGOCIO                 │
-│         │                                                   │
-│  ┌──────▼──────────────────────────────────────────────────┐│
-│  │                    useCart.js                           ││
-│  │  ┌──────────┐ ┌────────────┐ ┌───────────────────────┐ ││
-│  │  │ Estado   │ │ Acciones   │ │ Derivados (useMemo)   │ ││
-│  │  │ (useState)│ │ (functions)│ │ isEmpty, cartTotal    │ ││
-│  │  └──────────┘ └────────────┘ └───────────────────────┘ ││
-│  │  ┌──────────────────────────────────────────────────────┐│
-│  │  │ Side Effects (useEffect) → localStorage sync        ││
-│  │  └──────────────────────────────────────────────────────┘│
-│  └─────────────────────────────────────────────────────────┘│
+│  App.jsx ──┬── Header.jsx ── Cart.jsx ── CartItem.jsx × N   │
+│            └── Guitar.jsx × 12                              │
 │                                                             │
+│  Todos leen el carrito con useCart() (sin prop drilling)    │
 ├─────────────────────────────────────────────────────────────┤
-│                    CAPA DE DATOS                             │
+│                  CAPA DE LÓGICA DE NEGOCIO                  │
 │                                                             │
-│  ┌─────────────────────────────────────────────────────────┐│
-│  │                    db.js                               ││
-│  │  Array estático de 12 objetos guitarra                 ││
-│  │  { id, name, image, description, price }               ││
-│  └─────────────────────────────────────────────────────────┘│
-│                                                             │
+│  context/CartProvider.jsx                                   │
+│   · Estado: cart = [{ id, quantity }]  (useState)           │
+│   · Acciones: addToCart, increaseQuantity, decreaseQuantity,│
+│               removeFromCart, emptyCart                     │
+│   · Derivados: cart con datos de db, isEmpty, cartTotal,    │
+│                totalItems                                   │
+│   · Side effect: sincroniza con localStorage (useEffect)    │
 ├─────────────────────────────────────────────────────────────┤
-│                   CAPA DE PERSISTENCIA                       │
+│                        CAPA DE DATOS                        │
 │                                                             │
-│  ┌─────────────────────────────────────────────────────────┐│
-│  │              localStorage (navegador)                  ││
-│  │  Key: "cart" → JSON.stringify(cart)                     ││
-│  └─────────────────────────────────────────────────────────┘│
+│  data/db.js → 12 guitarras { id, name, image, description,  │
+│               price }                                       │
+├─────────────────────────────────────────────────────────────┤
+│                     CAPA DE PERSISTENCIA                    │
+│                                                             │
+│  localStorage (navegador) · Key "cart" → [{ id, quantity }] │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### Principios Arquitectónicos
 
-1. **Separación de Concerns:** Cada componente tiene una responsabilidad única.
-2. **Unidireccionalidad:** Los datos fluyen de padre a hijo vía props.
-3. **Inmutabilidad:** El estado nunca se muta directamente; se crean nuevos arrays/objetos.
-4. **Derivación de Estado:** Valores calculados (`isEmpty`, `cartTotal`) se derivan del estado existente usando `useMemo`.
+1. **Separación de responsabilidades:** cada componente hace una sola cosa (`Header` abre y cierra el carrito, `Cart` lo pinta, `CartItem` pinta una fila).
+2. **Una sola fuente de verdad:** el carrito guarda solo `{ id, quantity }`; nombre, precio e imagen se leen siempre del catálogo (`db.js`).
+3. **Inmutabilidad:** el estado nunca se muta; las actualizaciones usan la forma funcional `setCart(prev => ...)`.
+4. **Estado derivado:** `isEmpty`, `cartTotal` y `totalItems` se calculan a partir de `cart`, no se guardan aparte.
 
 ---
 
@@ -132,27 +120,39 @@ La aplicación utiliza un patrón de **Custom Hook como capa de servicio**, dond
 guitar-eCommerce-react/
 │
 ├── public/                          # Archivos estáticos servidos directamente
+│   ├── favicon.svg                  # Icono de la pestaña
 │   └── img/                         # Assets de imágenes
 │       ├── guitarra_01.jpg ~ 12.jpg # Fotos de productos (12 guitarras)
 │       ├── carrito.png              # Icono del carrito de compras
 │       ├── header.jpg               # Imagen de fondo del header
-│       ├── logo.svg                 # Logo de la marca GuitarLA
-│       └── cursos_bg.jpg            # Imagen de fondo (sección cursos)
+│       └── logo.svg                 # Logo de la marca GuitarLA
 │
 ├── src/                             # Código fuente de la aplicación
 │   ├── components/                  # Componentes React
+│   │   ├── Cart.jsx                # Contenido del carrito desplegable
+│   │   ├── CartItem.jsx            # Fila de un producto en el carrito
 │   │   ├── Guitar.jsx              # Tarjeta de producto individual
-│   │   └── Header.jsx              # Header + carrito dropdown
+│   │   └── Header.jsx              # Header + botón que abre el carrito
+│   │
+│   ├── constants/
+│   │   └── cart.js                 # MAX/MIN_ITEMS_CART y clave de localStorage
+│   │
+│   ├── context/
+│   │   ├── CartContext.js          # createContext() del carrito
+│   │   └── CartProvider.jsx        # Estado y lógica del carrito
 │   │
 │   ├── data/                        # Capa de datos
 │   │   └── db.js                   # Catálogo estático de productos
 │   │
-│   ├── hooks/                       # Hooks personalizados
-│   │   └── useCart.js              # Toda la lógica del carrito
+│   ├── helpers/
+│   │   └── formatCurrency.js       # Formato de precios en euros (es-ES)
+│   │
+│   ├── hooks/
+│   │   └── useCart.js              # Acceso al contexto del carrito
 │   │
 │   ├── App.jsx                      # Componente raíz de la aplicación
-│   ├── main.jsx                     # Entry point (ReactDOM.createRoot)
-│   └── index.css                    # Estilos globales + Bootstrap embebido
+│   ├── main.jsx                     # Entry point (ReactDOM.createRoot + CartProvider)
+│   └── index.css                    # Estilos globales + Bootstrap
 │
 ├── index.html                       # HTML de entrada (Vite)
 ├── package.json                     # Dependencias y scripts npm
@@ -170,68 +170,82 @@ guitar-eCommerce-react/
 
 ```
 <StrictMode>
-  <App>                              # Raíz — usa useCart()
-    <ToastContainer />               # Contenedor de notificaciones
-    <Header>                         # Header con navegación y carrito
-      <Guitar /> × N                 # Carrito dropdown (lista de ítems)
-    </Header>
-    <main>
-      <Guitar /> × 12                # Cuadrícula de productos
-    </main>
-    <footer />                       # Footer inline (JSX en App)
-  </App>
+  <CartProvider>                     # Estado global del carrito
+    <App>                            # Raíz — lee el catálogo con useCart()
+      <ToastContainer />             # Contenedor de notificaciones
+      <Header>                       # Logo + botón del carrito
+        <Cart>                       # Desplegable del carrito
+          <CartItem /> × N           # Una fila por producto
+        </Cart>
+      </Header>
+      <main>
+        <Guitar /> × 12              # Cuadrícula de productos
+      </main>
+      <footer />                     # Footer inline (JSX en App)
+    </App>
+  </CartProvider>
 </StrictMode>
 ```
 
 ### Componente: `App.jsx`
 
-**Responsabilidad:** Componente raíz que orquesta la aplicación.
+**Responsabilidad:** estructura de la página.
 
-- Inicializa el hook `useCart()`
-- Pasa props a `Header` y cada `Guitar`
-- Renderiza `ToastContainer` para notificaciones
+- Lee `catalog` con `useCart()` y pinta un `Guitar` por producto
+- Renderiza `ToastContainer` con la configuración global de los avisos
 - Renderiza el footer (inline)
 
-**Props recibidas de `useCart()`:**
-```javascript
-const { cart, isEmpty, cartTotal, addToCart, removeFromCart,
-        increaseQuantity, decreaseQuantity, emptyCart } = useCart();
-```
+No recibe props.
 
 ### Componente: `Header.jsx`
 
-**Responsabilidad:** Barra de navegación superior con carrito dropdown.
+**Responsabilidad:** barra superior con el logo y el botón del carrito.
 
-- Muestra logo y enlaces de navegación (no funcionales, solo visual)
-- Icono de carrito con dropdown al hacer hover
-- Tabla de ítems en el carrito con controles +/- y botón de eliminar
-- Botón "Vaciar Carrito"
-- Estado vacío: mensaje "El carrito está vacío"
-- Total del carrito en tiempo real
+- El icono del carrito es un `<button>` que abre y cierra el desplegable con clic, toque o teclado
+- El desplegable se cierra con **Escape** (el foco vuelve al botón) o con un clic fuera
+- Muestra un contador con el total de unidades (`totalItems`)
+- `aria-expanded`, `aria-controls` y un `aria-label` que indica el número de productos
+
+No recibe props; lee `totalItems` con `useCart()`.
+
+### Componente: `Cart.jsx`
+
+**Responsabilidad:** contenido del carrito desplegable.
+
+- Estado vacío: "El carrito está vacío"
+- Tabla de productos (una fila `CartItem` por producto)
+- Total a pagar y botón "Vaciar carrito"
 
 **Props:**
 | Prop | Tipo | Descripción |
 |------|------|-------------|
-| `cart` | `Array` | Lista de ítems en el carrito |
-| `isEmpty` | `Boolean` | Indica si el carrito está vacío |
-| `cartTotal` | `Number` | Precio total formateado |
-| `removeFromCart` | `Function` | Handler para eliminar un ítem |
-| `increaseQuantity` | `Function` | Handler para incrementar cantidad |
-| `decreaseQuantity` | `Function` | Handler para decrementar cantidad |
-| `emptyCart` | `Function` | Handler para vaciar el carrito |
+| `id` | `String` | `id` del contenedor (lo usa `aria-controls` del botón) |
+| `isOpen` | `Boolean` | Si el desplegable está visible |
+
+### Componente: `CartItem.jsx`
+
+**Responsabilidad:** una fila del carrito.
+
+- Imagen, nombre y precio del producto
+- Botones `−` / `+` (se desactivan en 1 y en 5 unidades) y botón `X` para eliminar
+- Cada botón tiene un `aria-label` con el nombre del producto
+
+**Props:**
+| Prop | Tipo | Descripción |
+|------|------|-------------|
+| `item` | `Object` | Producto del carrito `{ id, name, image, price, quantity }` |
 
 ### Componente: `Guitar.jsx`
 
-**Responsabilidad:** Tarjeta de presentación de un producto individual.
+**Responsabilidad:** tarjeta de presentación de un producto.
 
-- Muestra imagen, nombre, descripción y precio
-- Botón "Agregar al Carrito"
+- Muestra imagen (con `loading="lazy"`), nombre, descripción y precio
+- Botón "Agregar al carrito" que llama a `addToCart` desde `useCart()`
 
 **Props:**
 | Prop | Tipo | Descripción |
 |------|------|-------------|
 | `guitar` | `Object` | Objeto del producto `{ id, name, image, description, price }` |
-| `addToCart` | `Function` | Handler para agregar al carrito |
 
 ---
 
@@ -239,100 +253,83 @@ const { cart, isEmpty, cartTotal, addToCart, removeFromCart,
 
 ### Estado Principal
 
-El estado se gestiona mediante un **Custom Hook** (`useCart`) que encapsula:
+El estado vive en `CartProvider` (`src/context/CartProvider.jsx`):
 
 ```javascript
-// Estado principal
-const [cart, setCart] = useState([]);
-
-// Datos estáticos
-const [data] = useState(db);
+// Solo se guarda el id y la cantidad de cada producto.
+const [cart, setCart] = useState(loadCart); // [{ id, quantity }]
 ```
 
-### Estado Derivado (useMemo)
+`loadCart` lee `localStorage` de forma segura (ver [Persistencia](#10-persistencia)).
 
-Valores calculados que dependen del estado principal:
+### Estado Derivado
 
 ```javascript
-// ¿El carrito está vacío?
-const isEmpty = useMemo(() => cart.length === 0, [cart]);
+// Une las cantidades con los datos actuales del catálogo
+const cartItems = useMemo(() => cart.map(/* ... */), [cart]);
 
-// Precio total del carrito
-const cartTotal = useMemo(() => cart.reduce((total, item) => total + (item.price * item.quantity), 0), [cart]);
+const isEmpty = cartItems.length === 0;
+const cartTotal = cartItems.reduce((t, item) => t + item.quantity * item.price, 0);
+const totalItems = cartItems.reduce((t, item) => t + item.quantity, 0);
 ```
 
-**¿Por qué `useMemo`?**
-- Evita recálculos en cada renderizado
-- Solo se recalcula cuando `cart` cambia
-- Optimización de rendimiento para valores derivados
+Al exponerlo, `cart` es `cartItems`: cada producto con sus datos del catálogo y su `quantity`.
 
 ### Acciones del Carrito
 
-#### `addToCart(item)`
-```javascript
-const addToCart = (item) => {
-    const itemExists = cart.findIndex(guitar => guitar.id === item.id);
+Todas las acciones comprueban el límite **antes** de actualizar, lanzan el aviso correspondiente y actualizan con la forma funcional de `setCart`, para no trabajar con un estado desactualizado.
 
-    if (itemExists >= 0) {
-        // Incrementar cantidad si ya existe (máx. 5)
-        const updatedCart = cart.map(guitar => {
-            if (guitar.id === item.id && guitar.quantity < MAX_ITEMS_CART) {
-                return { ...guitar, quantity: guitar.quantity + 1 };
-            }
-            return guitar;
-        });
-        setCart(updatedCart);
-    } else {
-        // Agregar nuevo ítem con cantidad 1
-        item.quantity = 1;
-        setCart([...cart, item]);
-    }
-};
+```javascript
+const clampQuantity = (q) => Math.min(Math.max(q, MIN_ITEMS_CART), MAX_ITEMS_CART);
+
+const changeQuantity = (cart, id, delta) =>
+  cart.map((item) =>
+    item.id === id ? { ...item, quantity: clampQuantity(item.quantity + delta) } : item
+  );
+
+function addToCart(guitar) {
+  if (getQuantity(guitar.id) >= MAX_ITEMS_CART) {
+    toast.info(`Máximo ${MAX_ITEMS_CART} unidades por producto`);
+    return;
+  }
+  toast.success("Agregado al carrito");
+  setCart((prev) =>
+    prev.some((item) => item.id === guitar.id)
+      ? changeQuantity(prev, guitar.id, 1)
+      : [...prev, { id: guitar.id, quantity: 1 }]
+  );
+}
 ```
 
-#### `removeFromCart(id)`
-```javascript
-const removeFromCart = (id) => {
-    setCart(cart.filter(guitar => guitar.id !== id));
-};
-```
-
-#### `increaseQuantity(id)` / `decreaseQuantity(id)`
-```javascript
-const increaseQuantity = (id) => {
-    const updatedCart = cart.map(guitar => {
-        if (guitar.id === id && guitar.quantity < MAX_ITEMS_CART) {
-            return { ...guitar, quantity: guitar.quantity + 1 };
-        }
-        return guitar;
-    });
-    setCart(updatedCart);
-};
-
-const decreaseQuantity = (id) => {
-    const updatedCart = cart.map(guitar => {
-        if (guitar.id === id && guitar.quantity > MIN_ITEMS_CART) {
-            return { ...guitar, quantity: guitar.quantity - 1 };
-        }
-        return guitar;
-    });
-    setCart(updatedCart);
-};
-```
-
-#### `emptyCart()`
-```javascript
-const emptyCart = () => {
-    setCart([]);
-};
-```
+| Acción | Qué hace |
+|--------|----------|
+| `addToCart(guitar)` | Añade el producto o suma 1 (máx. 5; si no, aviso de máximo) |
+| `increaseQuantity(id)` | Suma 1 (máx. 5; si no, aviso de máximo) |
+| `decreaseQuantity(id)` | Resta 1 (mín. 1) |
+| `removeFromCart(id)` | Quita el producto del carrito |
+| `emptyCart()` | Vacía el carrito |
 
 ### Constantes de Control
 
+En `src/constants/cart.js`:
+
 ```javascript
-const MAX_ITEMS_CART = 5;
-const MIN_ITEMS_CART = 1;
+export const MAX_ITEMS_CART = 5;
+export const MIN_ITEMS_CART = 1;
+export const CART_STORAGE_KEY = "cart";
 ```
+
+### Hook `useCart()`
+
+```javascript
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) throw new Error("useCart debe usarse dentro de <CartProvider>");
+  return context;
+}
+```
+
+Devuelve `{ catalog, cart, isEmpty, cartTotal, totalItems, addToCart, increaseQuantity, decreaseQuantity, removeFromCart, emptyCart }`.
 
 ---
 
@@ -342,40 +339,31 @@ const MIN_ITEMS_CART = 1;
 ┌─────────────────────────────────────────────────────────────────┐
 │                         FLUJO DE DATOS                          │
 │                                                                 │
-│  db.js ──→ useState(data) ──→ data (catálogo)                  │
+│  Al cargar: localStorage ──→ loadCart() ──→ cart [{id,quantity}]│
 │                                                                 │
-│  useState(cart) ──→ cart ──┬──→ Header.jsx (dropdown carrito)  │
-│                            └──→ Guitar.jsx × 12 (catálogo)     │
+│  cart + db.js ──→ cartItems ──┬──→ isEmpty, cartTotal,          │
+│                               │    totalItems                   │
+│                               ▼                                 │
+│                    CartContext (useCart)                        │
+│                    ├──→ Header  (totalItems)                    │
+│                    ├──→ Cart    (cart, isEmpty, cartTotal)      │
+│                    ├──→ CartItem (acciones de cantidad)         │
+│                    └──→ Guitar  (addToCart)                     │
 │                                                                 │
-│  cart ──→ useMemo(isEmpty) ──→ isEmpty ──→ Header.jsx          │
-│  cart ──→ useMemo(cartTotal) ──→ cartTotal ──→ Header.jsx      │
-│                                                                 │
-│  addToCart(item) ──→ setCart() ──→ cart cambia                 │
-│                                      │                          │
-│                    ┌─────────────────┘                          │
-│                    ▼                                            │
-│              useEffect detecta cambio en [cart]                │
-│                    │                                            │
-│                    ▼                                            │
-│              localStorage.setItem("cart", JSON.stringify(cart)) │
-│                                                                 │
-│  Usuario recarga página                                        │
-│                    │                                            │
-│                    ▼                                            │
-│              useEffect lee localStorage al montar              │
-│                    │                                            │
-│                    ▼                                            │
-│              setCart(JSON.parse(localStorage.getItem("cart")))  │
+│  Acción ──→ setCart(prev => ...) ──→ cart cambia                │
+│                                        │                        │
+│                                        ▼                        │
+│              useEffect([cart]) ──→ localStorage.setItem(...)    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Flujo de Interacción del Usuario
 
-1. **Agregar producto:** Usuario hace clic en "Agregar al Carrito" → `addToCart(guitar)` → `setCart()` → React re-renderiza → Toast de éxito
-2. **Incrementar cantidad:** Usuario hace clic en "+" → `increaseQuantity(id)` → `setCart()` → React re-renderiza → Toast de éxito
-3. **Decrementar cantidad:** Usuario hace clic en "-" → `decreaseQuantity(id)` → `setCart()` → React re-renderiza → Toast de advertencia
-4. **Eliminar producto:** Usuario hace clic en "X" → `removeFromCart(id)` → `setCart()` → React re-renderiza → Toast de advertencia
-5. **Vaciar carrito:** Usuario hace clic en "Vaciar Carrito" → `emptyCart()` → `setCart([])` → React re-renderiza → Toast de error
+1. **Agregar producto:** clic en "Agregar al carrito" → `addToCart(guitar)` → aviso de éxito (o de máximo si ya hay 5)
+2. **Incrementar cantidad:** clic en "+" → `increaseQuantity(id)` → aviso de éxito
+3. **Decrementar cantidad:** clic en "−" → `decreaseQuantity(id)` → aviso de advertencia
+4. **Eliminar producto:** clic en "X" → `removeFromCart(id)` → aviso de advertencia
+5. **Vaciar carrito:** clic en "Vaciar carrito" → `emptyCart()` → aviso de error
 
 ---
 
@@ -386,33 +374,41 @@ const MIN_ITEMS_CART = 1;
 ```javascript
 {
     id: Number,          // Identificador único
-    name: String,        // Nombre del producto (ej: "Guitarra Lagrima")
-    image: String,       // Ruta relativa de la imagen (ej: "/img/guitarra_01.jpg")
-    description: String, // Descripción HTML con formato
-    price: Number        // Precio en unidades monetarias
+    name: String,        // Nombre del producto (ej: "Lukather")
+    image: String,       // Nombre del archivo sin extensión (ej: "guitarra_01")
+    description: String, // Descripción en texto plano
+    price: Number        // Precio en euros
 }
 ```
 
-### Objeto CartItem (en estado)
+### Ítem del carrito en el estado
 
 ```javascript
 {
     id: Number,          // ID del producto (mismo que Guitarra)
-    name: String,        // Nombre del producto
-    image: String,       // Ruta de la imagen
-    price: Number,       // Precio unitario
-    description: String, // Descripción (se preserva al agregar)
     quantity: Number     // Cantidad en el carrito (1-5)
 }
+```
+
+### Ítem del carrito expuesto por `useCart()`
+
+Es el objeto Guitarra del catálogo más `quantity`:
+
+```javascript
+{ id, name, image, description, price, quantity }
 ```
 
 ### Almacenamiento en localStorage
 
 ```
-Key:    "cart"
-Value:  JSON.stringify(Array<CartItem>)
-Ejemplo: '[{"id":1,"name":"Guitarra Lagrima","image":"/img/guitarra_01.jpg","price":299,"quantity":2}]'
+Key:     "cart"
+Value:   JSON.stringify(Array<{ id, quantity }>)
+Ejemplo: '[{"id":1,"quantity":2},{"id":3,"quantity":1}]'
 ```
+
+### Formato de precios
+
+Los precios se muestran con `formatCurrency()` (`src/helpers/formatCurrency.js`), que usa `Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" })`. Ejemplo: `1.007,00 €`.
 
 ---
 
@@ -420,7 +416,7 @@ Ejemplo: '[{"id":1,"name":"Guitarra Lagrima","image":"/img/guitarra_01.jpg","pri
 
 ### Enfoque de Estilos
 
-La application utiliza **Bootstrap 5.2.3** instalado via npm, importado via CSS `@import` en `index.css`, complementado con estilos personalizados.
+La aplicación utiliza **Bootstrap 5.2.3** instalado via npm, importado con `@import` en `index.css`, complementado con estilos personalizados.
 
 ### Estructura de `index.css`
 
@@ -433,44 +429,31 @@ La application utiliza **Bootstrap 5.2.3** instalado via npm, importado via CSS 
   --bs-body-font-family: 'Outfit', sans-serif;  /* Fuente custom */
 }
 
-/* Estilos personalizados de la aplicacion */
-/* ... header, carrito, animaciones ... */
+/* Estilos personalizados: carrito (.carrito, .carrito-toggle,
+   .carrito-badge, #carrito.is-open), títulos y header */
 ```
+
+El desplegable del carrito está oculto por defecto y se muestra cuando tiene la clase `is-open`, que `Header` añade según su estado.
 
 ### Clases Bootstrap Utilizadas
 
 | Categoria | Clases |
 |-----------|--------|
 | **Grid** | `container-xl`, `row`, `col-4`, `col-8`, `col-md-3`, `col-md-6`, `col-lg-4` |
-| **Flexbox** | `d-flex`, `justify-content-center`, `justify-content-end`, `justify-content-md-between`, `align-items-start`, `align-items-center` |
+| **Flexbox** | `d-flex`, `justify-content-center`, `justify-content-end`, `justify-content-md-between`, `align-items-start`, `align-items-center`, `gap-2` |
 | **Botones** | `btn`, `btn-dark`, `btn-danger` |
 | **Imagenes** | `img-fluid` |
-| **Tabla** | `table` |
+| **Tabla** | `table`, `align-middle` |
 | **Tipografia** | `text-center`, `text-white`, `text-uppercase`, `text-end`, `fw-bold`, `fs-3`, `fs-4` |
-| **Espaciado** | `p-2`, `p-3`, `px-5`, `py-2`, `py-5`, `mt-3`, `mt-4`, `mt-5`, `my-4`, `m-md-0` |
+| **Espaciado** | `p-2`, `p-3`, `py-5`, `mt-3`, `mt-4`, `mt-5`, `my-4`, `m-md-0` |
 | **Background** | `bg-white`, `bg-dark` |
-| **Layout** | `w-100`, `gap-4` |
+| **Layout** | `w-100` |
+| **Accesibilidad** | `visually-hidden` |
 
 ### Google Fonts
 
 - **Fuente:** Outfit (pesos 400, 700, 900)
 - **Carga:** Via CDN de Google Fonts en `index.html`
-
-### Animaciones CSS
-
-```css
-/* Guitarra decorativa del header — entrada desde la izquierda */
-@keyframes slideIn {
-    from { transform: translateX(-100%); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
-}
-
-/* Imagen de producto — efecto zoom al hover */
-.guitarra img:hover {
-    transform: scale(1.05);
-    transition: transform 0.3s ease;
-}
-```
 
 ---
 
@@ -478,38 +461,53 @@ La application utiliza **Bootstrap 5.2.3** instalado via npm, importado via CSS 
 
 ### Mecanismo
 
-La persistencia se implementa mediante `localStorage` del navegador, sincronizada automáticamente con el estado de React.
+El carrito se guarda en `localStorage`. Solo se guarda `{ id, quantity }` de cada producto.
+
+### Restauración (localStorage → Estado)
+
+Se hace una sola vez, como valor inicial de `useState`:
+
+```javascript
+function loadCart() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+    if (!Array.isArray(stored)) return [];
+
+    return stored
+      .filter((item) => item && db.some((g) => g.id === item.id) && Number.isInteger(item.quantity))
+      .map(({ id, quantity }) => ({ id, quantity: clampQuantity(quantity) }));
+  } catch {
+    return [];
+  }
+}
+```
+
+- Si el valor está corrupto o no es un array, el carrito empieza vacío.
+- Se descartan los productos que ya no existen en el catálogo.
+- Las cantidades se ajustan al rango 1-5.
+- Los carritos guardados con el formato antiguo (producto completo) se convierten solos a `{ id, quantity }`.
 
 ### Sincronización (Estado → localStorage)
 
 ```javascript
 useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(cart));
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+  } catch {
+    // localStorage puede no estar disponible (modo privado, cuota llena…)
+  }
 }, [cart]);
 ```
 
-**Trigger:** Cada vez que `cart` cambia (add, remove, increase, decrease, empty).
-
-### Restauración (localStorage → Estado)
-
-```javascript
-useEffect(() => {
-    const cartStorage = localStorage.getItem("cart");
-    if (cartStorage) {
-        setCart(JSON.parse(cartStorage));
-    }
-}, []);
-```
-
-**Trigger:** Una sola vez al montar el componente (array de dependencias vacío `[]`).
+**Trigger:** cada vez que `cart` cambia.
 
 ### Flujo Completo
 
 ```
-1. Usuario agrega producto → setCart([...cart, item])
+1. Usuario agrega producto → setCart(prev => [...prev, { id, quantity: 1 }])
 2. useEffect detecta cambio en [cart] → localStorage.setItem("cart", ...)
-3. Usuario recarga página → useEffect lee localStorage → setCart(JSON.parse(...))
-4. Estado se restaura con los mismos ítems
+3. Usuario recarga la página → useState(loadCart) lee y valida localStorage
+4. El carrito se restaura con precios y nombres actuales del catálogo
 ```
 
 ---
@@ -522,25 +520,23 @@ La aplicación utiliza `react-toastify` para mostrar notificaciones contextuales
 
 ### Configuración Global
 
+En `App.jsx`; las acciones llaman a `toast.success(...)`, `toast.warning(...)`, etc. sin repetir opciones:
+
 ```jsx
-<ToastContainer
-    position="top-center"
-    autoClose={2000}
-    hideProgressBar={false}
-    closeOnClick
-    pauseOnHover
-    theme="colored"
-/>
+<ToastContainer role="status" position="top-center" autoClose={2000} />
 ```
+
+`role="status"` hace que los lectores de pantalla anuncien los avisos sin interrumpir.
 
 ### Tipos de Toast
 
 | Evento | Tipo | Color | Mensaje |
 |--------|------|-------|---------|
-| Agregar producto | `toast.success` | Verde | "Agregado al Carrito" |
-| Incrementar cantidad | `toast.success` | Verde | "Agregado al Carrito" |
-| Decrementar cantidad | `toast.warning` | Amarillo | "Eliminado del Carrito" |
-| Eliminar producto | `toast.warning` | Amarillo | "Eliminado del Carrito" |
+| Agregar producto | `toast.success` | Verde | "Agregado al carrito" |
+| Incrementar cantidad | `toast.success` | Verde | "Agregado al carrito" |
+| Superar 5 unidades | `toast.info` | Azul | "Máximo 5 unidades por producto" |
+| Decrementar cantidad | `toast.warning` | Amarillo | "Eliminado del carrito" |
+| Eliminar producto | `toast.warning` | Amarillo | "Eliminado del carrito" |
 | Vaciar carrito | `toast.error` | Rojo | "Se ha vaciado el carrito" |
 
 ---
@@ -556,13 +552,13 @@ La aplicación sigue un enfoque **mobile-first** con breakpoints de Bootstrap:
 | `< 576px` | (xs) | 1 columna de productos, header apilado |
 | `≥ 576px` | `col-sm` | 1 columna de productos |
 | `≥ 768px` | `col-md` | 2 columnas de productos |
-| `≥ 992px` | `col-lg` | 3 columnas, header horizontal, guitarra decorativa visible |
+| `≥ 992px` | `col-lg` | 3 columnas, header horizontal |
 
 ### Adaptaciones por Breakpoint
 
-- **Mobile:** Header vertical, carrito accesible por hover/clic, productos en 1 columna
+- **Mobile:** Header vertical, carrito que se abre con un toque, productos en 1 columna
 - **Tablet:** Productos en 2 columnas
-- **Desktop:** Header horizontal completo, productos en 3 columnas, guitarra decorativa animada en el header
+- **Desktop:** Header horizontal completo, productos en 3 columnas
 
 ---
 
@@ -576,7 +572,7 @@ La aplicación sigue un enfoque **mobile-first** con breakpoints de Bootstrap:
 {
     id: 13,                          // Siguiente ID disponible
     name: "Nueva Guitarra",
-    image: "/img/guitarra_13.jpg",
+    image: "guitarra_13",            // Archivo public/img/guitarra_13.jpg
     description: "Descripción del producto",
     price: 399
 }
@@ -584,18 +580,19 @@ La aplicación sigue un enfoque **mobile-first** con breakpoints de Bootstrap:
 
 ### Modificar Límites de Cantidad
 
-Editar constantes en `src/hooks/useCart.js`:
+Editar constantes en `src/constants/cart.js`:
 ```javascript
-const MAX_ITEMS_CART = 5;  // Cambiar según necesidad
-const MAX_ITEMS_CART = 1;  // Cambiar según necesidad
+export const MAX_ITEMS_CART = 5;  // Cambiar según necesidad
+export const MIN_ITEMS_CART = 1;  // Cambiar según necesidad
 ```
 
 ### Agregar Nuevo Campo al Producto
 
 1. Actualizar modelo en `src/data/db.js`
 2. Actualizar `Guitar.jsx` para mostrar el nuevo campo
-3. Actualizar `Header.jsx` si el campo es relevante en el carrito
-4. Actualizar modelo `CartItem` en la lógica de `useCart.js`
+3. Actualizar `CartItem.jsx` si el campo es relevante en el carrito
+
+El carrito toma los datos del catálogo, así que no hace falta tocar `CartProvider.jsx`.
 
 ### Cambiar Estilos
 
@@ -606,25 +603,24 @@ const MAX_ITEMS_CART = 1;  // Cambiar según necesidad
 ### Agregar Nuevo Componente
 
 1. Crear archivo en `src/components/NombreComponente.jsx`
-2. Importar en `App.jsx`
-3. Recibir props desde `App.jsx` (datos del carrito si es necesario)
+2. Importarlo donde se use
+3. Si necesita el carrito, leerlo con `useCart()` en lugar de recibirlo por props
 4. Estilos correspondientes en `index.css`
 
 ---
 
 ## 14. Decisiones de Diseño
 
-### Por que Custom Hook en lugar de Redux/Context?
+### ¿Por qué Context + hook en lugar de Redux?
 
-| Criterio | Custom Hook | Redux/Context |
-|----------|-------------|---------------|
-| Complejidad | Simple, adecuado para este scope | Overkill para un carrito basico |
-| Performance | Sin overhead de providers | Provider nesting |
-| Bundle size | 0KB adicionales | ~10KB+ (redux + react-redux) |
+| Criterio | Context + `useCart()` | Redux |
+|----------|------------------------|-------|
+| Complejidad | Simple, adecuado para este scope | Excesivo para un carrito básico |
+| Bundle size | 0 KB adicionales | ~10 KB+ (redux + react-redux) |
+| Prop drilling | Ninguno: cada componente lee lo que necesita | Ninguno |
 | Curva de aprendizaje | Baja | Media-Alta |
-| Escalabilidad | Limitada | Alta |
 
-**Decision:** Para una aplicacion con un solo estado compartido (carrito) y 2 componentes consumidores, un Custom Hook es la solucion mas elegante y performante.
+**Decisión:** hay un solo estado compartido (el carrito) pero lo usan cuatro componentes a distintos niveles (`Header`, `Cart`, `CartItem`, `Guitar`). Un Context evita pasar 7 props de nivel en nivel sin añadir dependencias.
 
 ### Por que Bootstrap via npm en lugar de CSS embebido?
 
@@ -671,21 +667,20 @@ Bootstrap esta instalado como dependencia de produccion via npm (`bootstrap@^5.2
 **Alta:**
 1. Migrar a TypeScript para tipado estatico
 2. Agregar testing (unit + integration)
-3. Implementar lazy loading de imagenes
-4. Conectar a API backend real
+3. Conectar a API backend real
 
 **Media:**
-5. Implementar routing con react-router-dom
-6. Agregar pagina de detalle de producto
-7. Implementar busqueda y filtros
-8. Agregar pagina de checkout
-9. Implementar PWA (Progressive Web App)
+4. Implementar routing con react-router-dom
+5. Agregar pagina de detalle de producto
+6. Implementar busqueda y filtros
+7. Agregar pagina de checkout
+8. Implementar PWA (Progressive Web App)
 
 **Baja:**
-10. Migrar a Next.js para SSR/SSG
-11. Agregar internacionalización (i18n)
-12. Implementar modo oscuro
-13. Agregar animaciones con Framer Motion
+9. Migrar a Next.js para SSR/SSG
+10. Agregar internacionalización (i18n)
+11. Implementar modo oscuro
+12. Agregar animaciones con Framer Motion
 
 ---
 

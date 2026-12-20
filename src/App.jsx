@@ -1,45 +1,23 @@
-import { useCart } from './hooks/useCart';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import Guitar from './components/Guitar';
-import Header from './components/Header';
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { useCart } from "./hooks/useCart";
+import Guitar from "./components/Guitar";
+import Header from "./components/Header";
 
 function App() {
-  const {
-    data,
-    cart,
-    removeFromCart,
-    decreaseQuantity,
-    increaseQuantity,
-    emptyCart,
-    addToCart,
-    isEmpty,
-    cartTotal,
-  } = useCart();
+  const { catalog } = useCart();
 
   return (
     <>
-      <ToastContainer role="status" />
-      <Header
-        cart={cart}
-        removeFromCart={removeFromCart}
-        increaseQuantity={increaseQuantity}
-        decreaseQuantity={decreaseQuantity}
-        emptyCart={emptyCart}
-        isEmpty={isEmpty}
-        cartTotal={cartTotal}
-      />
+      <ToastContainer role="status" position="top-center" autoClose={2000} />
+      <Header />
 
       <main className="container-xl mt-5">
         <h2 className="text-center">Nuestra Colección</h2>
 
         <div className="row mt-5">
-          {data.map((guitar) => (
-            <Guitar
-              key={guitar.id}
-              guitar={guitar}
-              addToCart={addToCart}
-            />
+          {catalog.map((guitar) => (
+            <Guitar key={guitar.id} guitar={guitar} />
           ))}
         </div>
       </main>

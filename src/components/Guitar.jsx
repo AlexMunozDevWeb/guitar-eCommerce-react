@@ -1,6 +1,8 @@
+import { useCart } from "../hooks/useCart";
 import { formatCurrency } from "../helpers/formatCurrency";
 
-export default function Guitar({ guitar, addToCart }) {
+export default function Guitar({ guitar }) {
+  const { addToCart } = useCart();
   const { name, description, price, image } = guitar;
 
   return (
