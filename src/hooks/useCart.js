@@ -2,128 +2,133 @@ import { useState, useEffect, useMemo } from 'react';
 import { db } from '../data/db';
 import { toast } from 'react-toastify';
 
+export const MAX_ITEMS_CART = 5;
+export const MIN_ITEMS_CART = 1;
+
+const STORAGE_KEY = 'cart';
+const TOAST_OPTIONS = { position: 'top-center', autoClose: 2000 };
+
+// Lee el carrito guardado de forma segura. Solo se conservan { id, quantity }
+// de productos que siguen existiendo en el catálogo, así los precios y nombres
+// siempre salen de `db` y un valor corrupto no rompe la aplicación.
+function loadCart() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!Array.isArray(stored)) return [];
+
+    return stored
+      .filter(
+        (item) =>
+          item &&
+          db.some((guitar) => guitar.id === item.id) &&
+          Number.isInteger(item.quantity)
+      )
+      .map(({ id, quantity }) => ({
+        id,
+        quantity: Math.min(Math.max(quantity, MIN_ITEMS_CART), MAX_ITEMS_CART),
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export const useCart = () => {
-  const initialCart = () => {
-    const localStorageCart = localStorage.getItem('cart');
-    return localStorageCart ? JSON.parse(localStorageCart) : [];
-  };
-
-  const [data] = useState(db);
-  const [cart, setCart] = useState(initialCart);
-
-  const MAX_ITEMS_CART = 5;
-  const MIN_ITEMS_CART = 1;
+  const [cart, setCart] = useState(loadCart);
 
   useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(cart));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // localStorage puede no estar disponible (modo privado, cuota llena…)
+    }
   }, [cart]);
 
-  function toastTreatment(stateToast) {
-    switch (stateToast) {
-      case 'add':
-        toast.success('Agregado al Carrito', {
-          position: 'top-center',
-          autoClose: 2000,
-        });
-        break;
+  const getQuantity = (id) =>
+    cart.find((item) => item.id === id)?.quantity ?? 0;
 
-      case 'addQuantity':
-        toast.success('Agregado al Carrito', {
-          position: 'top-center',
-          autoClose: 2000,
-        });
-        break;
+  function addToCart(guitar) {
+    const quantity = getQuantity(guitar.id);
 
-      case 'remove':
-      case 'decreaseQuantity':
-        toast.warning('Eliminado del Carrito', {
-          position: 'top-center',
-          autoClose: 2000,
-        });
-        break;
-
-      case 'removeItem':
-        toast.warning('Eliminado del Carrito', {
-          position: 'top-center',
-          autoClose: 2000,
-        });
-        break;
-
-      case 'cleaningCart':
-        toast.error('Se ha vaciado el carrito', {
-          position: 'top-center',
-          autoClose: 2000,
-        });
-        break;
-
-      default:
-        break;
+    if (quantity >= MAX_ITEMS_CART) {
+      toast.info(`Máximo ${MAX_ITEMS_CART} unidades por producto`, TOAST_OPTIONS);
+      return;
     }
-  }
 
-  function emptyCart() {
-    toastTreatment('cleaningCart');
-    setCart([]);
-  }
+    toast.success('Agregado al carrito', TOAST_OPTIONS);
+    setCart((prevCart) => {
+      const exists = prevCart.some((item) => item.id === guitar.id);
+      if (!exists) return [...prevCart, { id: guitar.id, quantity: 1 }];
 
-  function addToCart(item) {
-    const itemExists = cart.findIndex((guitar) => guitar.id === item.id);
-
-    if (itemExists >= 0) {
-      if (cart[itemExists].quantity >= MAX_ITEMS_CART) return;
-
-      toastTreatment('addQuantity');
-
-      const updatedCart = cart.map((guitar) => {
-        if (guitar.id === item.id) {
-          return { ...guitar, quantity: guitar.quantity + 1 };
-        }
-        return guitar;
-      });
-      setCart(updatedCart);
-    } else {
-      toastTreatment('add');
-      setCart([...cart, { ...item, quantity: 1 }]);
-    }
+      return prevCart.map((item) =>
+        item.id === guitar.id
+          ? { ...item, quantity: Math.min(item.quantity + 1, MAX_ITEMS_CART) }
+          : item
+      );
+    });
   }
 
   function removeFromCart(id) {
-    toastTreatment('removeItem');
-    setCart((prevCart) => prevCart.filter((guitar) => guitar.id !== id));
+    toast.warning('Eliminado del carrito', TOAST_OPTIONS);
+    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
   }
 
   function increaseQuantity(id) {
-    const updatedCart = cart.map((item) => {
-      if (item.id === id && item.quantity < MAX_ITEMS_CART) {
-        toastTreatment('addQuantity');
-        return { ...item, quantity: item.quantity + 1 };
-      }
-      return item;
-    });
-    setCart(updatedCart);
+    if (getQuantity(id) >= MAX_ITEMS_CART) {
+      toast.info(`Máximo ${MAX_ITEMS_CART} unidades por producto`, TOAST_OPTIONS);
+      return;
+    }
+
+    toast.success('Agregado al carrito', TOAST_OPTIONS);
+    setCart((prevCart) =>
+      prevCart.map((item) =>
+        item.id === id
+          ? { ...item, quantity: Math.min(item.quantity + 1, MAX_ITEMS_CART) }
+          : item
+      )
+    );
   }
 
   function decreaseQuantity(id) {
-    const updatedCart = cart.map((item) => {
-      if (item.id === id && item.quantity > MIN_ITEMS_CART) {
-        toastTreatment('decreaseQuantity');
-        return { ...item, quantity: item.quantity - 1 };
-      }
-      return item;
-    });
-    setCart(updatedCart);
+    if (getQuantity(id) <= MIN_ITEMS_CART) return;
+
+    toast.warning('Eliminado del carrito', TOAST_OPTIONS);
+    setCart((prevCart) =>
+      prevCart.map((item) =>
+        item.id === id
+          ? { ...item, quantity: Math.max(item.quantity - 1, MIN_ITEMS_CART) }
+          : item
+      )
+    );
   }
 
-  const isEmpty = useMemo(() => cart.length === 0, [cart]);
+  function emptyCart() {
+    toast.error('Se ha vaciado el carrito', TOAST_OPTIONS);
+    setCart([]);
+  }
 
-  const cartTotal = useMemo(
-    () => cart.reduce((total, item) => total + item.quantity * item.price, 0),
+  // Une las cantidades guardadas con los datos actuales del catálogo.
+  const cartItems = useMemo(
+    () =>
+      cart
+        .map((item) => {
+          const guitar = db.find((g) => g.id === item.id);
+          return guitar ? { ...guitar, quantity: item.quantity } : null;
+        })
+        .filter(Boolean),
     [cart]
   );
 
+  const isEmpty = cartItems.length === 0;
+
+  const cartTotal = useMemo(
+    () =>
+      cartItems.reduce((total, item) => total + item.quantity * item.price, 0),
+    [cartItems]
+  );
+
   return {
-    data,
-    cart,
+    data: db,
+    cart: cartItems,
     removeFromCart,
     decreaseQuantity,
     increaseQuantity,

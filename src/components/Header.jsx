@@ -1,3 +1,5 @@
+import { MAX_ITEMS_CART, MIN_ITEMS_CART } from "../hooks/useCart";
+
 export default function Header({
   cart,
   emptyCart,
@@ -12,7 +14,7 @@ export default function Header({
       <div className="container-xl">
         <div className="row justify-content-center justify-content-md-between">
           <div className="col-8 col-md-3">
-            <a href="index.html">
+            <a href="/">
               <img
                 className="img-fluid"
                 src="/img/logo.svg"
@@ -33,7 +35,7 @@ export default function Header({
                   <p className="text-center">El carrito esta vacio</p>
                 ) : (
                   <>
-                    <table className="w-100 table">
+                    <table className="w-100 table align-middle">
                       <thead>
                         <tr>
                           <th>Imagen</th>
@@ -55,22 +57,26 @@ export default function Header({
                             </td>
                             <td>{guitar.name}</td>
                             <td className="fw-bold">${guitar.price}</td>
-                            <td className="flex align-items-start gap-4">
-                              <button
-                                type="button"
-                                className="btn btn-dark"
-                                onClick={() => decreaseQuantity(guitar.id)}
-                              >
-                                -
-                              </button>
-                              {guitar.quantity}
-                              <button
-                                type="button"
-                                className="btn btn-dark"
-                                onClick={() => increaseQuantity(guitar.id)}
-                              >
-                                +
-                              </button>
+                            <td>
+                              <div className="d-flex align-items-center gap-2">
+                                <button
+                                  type="button"
+                                  className="btn btn-dark"
+                                  onClick={() => decreaseQuantity(guitar.id)}
+                                  disabled={guitar.quantity <= MIN_ITEMS_CART}
+                                >
+                                  -
+                                </button>
+                                {guitar.quantity}
+                                <button
+                                  type="button"
+                                  className="btn btn-dark"
+                                  onClick={() => increaseQuantity(guitar.id)}
+                                  disabled={guitar.quantity >= MAX_ITEMS_CART}
+                                >
+                                  +
+                                </button>
+                              </div>
                             </td>
                             <td>
                               <button
